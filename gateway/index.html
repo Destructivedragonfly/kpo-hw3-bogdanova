@@ -1,0 +1,83 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>VyshBuild</title>
+<style>
+  body { font-family: sans-serif; max-width: 700px; margin: 24px auto; padding: 0 16px; }
+  .built { color: green; }
+  .not_built { color: red; }
+  .readme_only { color: orange; }
+  td, th { text-align: left; padding: 4px 12px 4px 0; }
+</style>
+</head>
+<body>
+<h1>VyshBuild</h1>
+
+<h3>Submit homework</h3>
+<form id="submit-form">
+  <input name="student" placeholder="Student" required>
+  <input name="assignment_id" value="HW-1" required>
+  <input name="file" type="file" required>
+  <button>Submit</button>
+</form>
+<p id="message"></p>
+
+<h3>Reports</h3>
+<form id="reports-form">
+  <input name="assignment_id" value="HW-1" required>
+  <button>Show</button>
+</form>
+<div id="reports"></div>
+
+<script>
+const labels = { built: "green", not_built: "red", readme_only: "README only" };
+
+async function showReports(assignment) {
+  const res = await fetch("/assignments/" + encodeURIComponent(assignment) + "/reports");
+  const data = await res.json();
+  const box = document.getElementById("reports");
+  if (!res.ok) { box.textContent = data.error; return; }
+
+  const s = data.summary;
+  box.innerHTML = `<p>Total: ${s.total}, green: ${s.built}, red: ${s.not_built}, README only: ${s.readme_only}</p>`;
+  const table = document.createElement("table");
+  table.innerHTML = "<tr><th>Student</th><th>Time</th><th>Result</th><th>Details</th></tr>";
+
+  for (const r of data.reports) {
+    const row = table.insertRow();
+
+    row.insertCell().textContent = r.student;
+    row.insertCell().textContent = new Date(r.submitted_at).toLocaleString();
+
+    const result = row.insertCell();
+    result.textContent = labels[r.verdict];
+    result.className = r.verdict;
+
+    row.insertCell().textContent = r.details;
+  }
+
+  box.appendChild(table);
+}
+
+document.getElementById("reports-form").onsubmit = e => {
+  e.preventDefault();
+  showReports(new FormData(e.target).get("assignment_id"));
+};
+
+document.getElementById("submit-form").onsubmit = async e => {
+  e.preventDefault();
+
+  const form = new FormData(e.target);
+  const res = await fetch("/submissions", { method: "POST", body: form });
+  const data = await res.json();
+
+  document.getElementById("message").textContent = res.ok
+    ? "Result: " + labels[data.report.verdict] + " - " + data.report.details
+    : "Error: " + data.error;
+    
+  if (res.ok) showReports(form.get("assignment_id"));
+};
+</script>
+</body>
+</html>
