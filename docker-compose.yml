@@ -1,0 +1,26 @@
+services:
+  gateway:
+    build: { context: ., args: { SERVICE: gateway } }
+    ports: ["8080:8080"]
+    environment:
+      STORAGE_URL: http://storage:8081
+      ANALYSIS_URL: http://analysis:8082
+    depends_on: [storage, analysis]
+
+  storage:
+    build: { context: ., args: { SERVICE: storage } }
+    environment:
+      STORAGE_DIR: /data/files
+    volumes: [storage-data:/data]
+
+  analysis:
+    build: { context: ., args: { SERVICE: analysis } }
+    environment:
+      STORAGE_URL: http://storage:8081
+      REPORTS_FILE: /data/reports.json
+    volumes: [analysis-data:/data]
+    depends_on: [storage]
+
+volumes:
+  storage-data:
+  analysis-data:
